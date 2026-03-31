@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>💳 Spending Tracker Setup</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f5f7; color: #1d1d1f;
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 40px 20px 60px;
+    }
+    .hero { text-align: center; margin-bottom: 28px; }
+    .hero .logo { font-size: 40px; margin-bottom: 10px; }
+    .hero h1 { font-size: 24px; font-weight: 700; }
+    .hero p  { font-size: 14px; color: #6e6e73; margin-top: 6px; }
+
+    .wizard {
+      background: #fff; border-radius: 20px;
+      box-shadow: 0 4px 32px rgba(0,0,0,.08);
+      width: 100%; max-width: 580px; overflow: hidden;
+    }
+
+    /* ── Progress ── */
+    .progress { display: flex; border-bottom: 1px solid #f2f2f7; }
+    .prog-step {
+      flex: 1; text-align: center; padding: 14px 6px;
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .4px; color: #c0c0c8;
+      border-bottom: 3px solid transparent; transition: all .2s;
+    }
+    .prog-step.active { color: #0071e3; border-bottom-color: #0071e3; }
+    .prog-step.done   { color: #34c759; border-bottom-color: #34c759; }
+
+    /* ── Steps ── */
+    .step { display: none; padding: 32px 32px 8px; }
+    .step.active { display: block; }
+    .step h2   { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+    .step .sub { font-size: 13px; color: #6e6e73; margin-bottom: 24px; line-height: 1.5; }
+
+    /* ── Category checkboxes ── */
+    .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .cat-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 14px; border: 1.5px solid #e5e5ea; border-radius: 11px;
+      cursor: pointer; user-select: none; transition: all .15s;
+    }
+    .cat-item:hover { border-color: #0071e3; background: #f0f6ff; }
+    .cat-item.on    { border-color: #0071e3; background: #e8f0fe; }
+    .checkmark {
+      width: 18px; height: 18px; border: 2px solid #d1d1d6; border-radius: 5px;
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: transparent; transition: all .15s;
+    }
+    .cat-item.on .checkmark { background: #0071e3; border-color: #0071e3; color: #fff; }
+    .cat-label { font-size: 13px; font-weight: 500; }
+
+    .add-custom-btn {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 14px; border: 1.5px dashed #d1d1d6; border-radius: 11px;
+      font-size: 13px; color: #6e6e73; cursor: pointer; margin-bottom: 10px;
+      transition: all .15s; width: 100%;
+    }
+    .add-custom-btn:hover, .add-custom-btn.open { border-color: #0071e3; color: #0071e3; border-style: solid; }
+    .custom-row { display: none; margin-bottom: 14px; }
+    .custom-row.visible { display: block; }
+    .custom-row input {
+      width: 100%; font-size: 13px; border: 1.5px solid #d1d1d6;
+      border-radius: 10px; padding: 10px 14px; outline: none;
+    }
+    .custom-row input:focus { border-color: #0071e3; }
+
+    /* ── Yes/No cards ── */
+    .yn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 8px; }
+    .yn-card {
+      padding: 20px 16px; border: 2px solid #e5e5ea; border-radius: 14px;
+      cursor: pointer; text-align: center; transition: all .15s;
+    }
+    .yn-card:hover { border-color: #0071e3; transform: translateY(-1px); }
+    .yn-card.on    { border-color: #0071e3; background: #e8f0fe; }
+    .yn-emoji  { font-size: 30px; margin-bottom: 10px; }
+    .yn-title  { font-size: 14px; font-weight: 600; }
+    .yn-desc   { font-size: 12px; color: #6e6e73; margin-top: 4px; line-height: 1.4; }
+    .yn-card.on .yn-desc { color: #0071e3; }
+
+    /* ── Budget inputs ── */
+    .budget-wrap { display: none; margin-top: 20px; }
+    .budget-wrap.visible { display: block; }
+    .budget-hint { font-size: 12px; color: #6e6e73; margin-bottom: 12px; }
+    .budget-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 9px 0; border-bottom: 1px solid #f2f2f7;
+    }
+    .budget-row:last-child { border-bottom: none; }
+    .budget-row label { flex: 1; font-size: 13px; font-weight: 500; }
+    .budget-row .prefix { font-size: 13px; color: #6e6e73; }
+    .budget-row input {
+      width: 86px; font-size: 13px; border: 1.5px solid #d1d1d6;
+      border-radius: 8px; padding: 6px 10px; outline: none; text-align: right;
+    }
+    .budget-row input:focus { border-color: #0071e3; }
+    .budget-row input::placeholder { color: #c0c0c8; }
+
+    /* ── Style cards ── */
+    .style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .style-card {
+      border: 2px solid #e5e5ea; border-radius: 14px; overflow: hidden;
+      cursor: pointer; transition: all .2s;
+    }
+    .style-card:hover { border-color: #0071e3; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,113,227,.12); }
+    .style-card.on    { border-color: #0071e3; box-shadow: 0 6px 20px rgba(0,113,227,.15); }
+
+    .style-preview { background: #f9f9fb; padding: 16px; height: 140px; overflow: hidden; }
+
+    /* Simple preview */
+    .sp-row { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+    .sp-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+    .sp-track { flex: 1; height: 6px; background: #e5e5ea; border-radius: 3px; overflow: hidden; }
+    .sp-fill  { height: 100%; border-radius: 3px; }
+    .sp-amt   { font-size: 10px; font-weight: 600; min-width: 34px; text-align: right; }
+
+    /* Detailed preview */
+    .dp-cards { display: flex; gap: 5px; margin-bottom: 10px; }
+    .dp-card  { flex: 1; background: #fff; border-radius: 6px; padding: 6px 7px; }
+    .dp-card-label { font-size: 7px; color: #6e6e73; text-transform: uppercase; letter-spacing: .3px; }
+    .dp-card-val   { font-size: 11px; font-weight: 700; margin-top: 1px; }
+    .dp-body  { display: flex; gap: 10px; align-items: center; }
+    .dp-donut {
+      width: 58px; height: 58px; border-radius: 50%; flex-shrink: 0;
+      background: conic-gradient(#0071e3 0% 34%, #ff6b35 34% 58%, #34c759 58% 78%, #ff9500 78% 100%);
+    }
+    .dp-legend { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .dp-leg-row { display: flex; align-items: center; gap: 5px; font-size: 9px; }
+    .dp-leg-dot { width: 7px; height: 7px; border-radius: 2px; flex-shrink: 0; }
+
+    .style-info { padding: 12px 14px; border-top: 1px solid #f2f2f7; }
+    .style-name { font-size: 13px; font-weight: 600; }
+    .style-desc { font-size: 11px; color: #6e6e73; margin-top: 2px; }
+    .style-card.on .style-info { background: #e8f0fe; }
+    .style-card.on .style-desc { color: #0071e3; }
+
+    /* ── Navigation ── */
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 32px 28px; margin-top: 16px;
+    }
+    .btn-back {
+      background: none; border: 1.5px solid #d1d1d6; border-radius: 10px;
+      padding: 10px 20px; font-size: 14px; cursor: pointer; color: #6e6e73; transition: all .15s;
+    }
+    .btn-back:hover    { border-color: #1d1d1f; color: #1d1d1f; }
+    .btn-back:disabled { opacity: .3; pointer-events: none; }
+    .btn-next {
+      background: #0071e3; color: #fff; border: none; border-radius: 10px;
+      padding: 10px 24px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s;
+    }
+    .btn-next:hover { background: #0077ed; }
+    .step-counter { font-size: 12px; color: #b0b0b8; }
+
+    /* ── Success ── */
+    .success { display: none; padding: 48px 32px 40px; text-align: center; }
+    .success .s-icon { font-size: 56px; margin-bottom: 16px; }
+    .success h2 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+    .success .s-sub { font-size: 14px; color: #6e6e73; line-height: 1.6; margin-bottom: 24px; }
+    .summary-box {
+      background: #f9f9fb; border-radius: 12px; padding: 16px;
+      text-align: left; margin-bottom: 20px;
+    }
+    .sum-row { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #f2f2f7; font-size: 13px; }
+    .sum-row:last-child { border-bottom: none; }
+    .sum-key { color: #6e6e73; min-width: 130px; }
+    .sum-val { font-weight: 500; flex: 1; }
+    .s-note { font-size: 12px; color: #b0b0b8; }
+  </style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="logo">💳</div>
+  <h1>Spending Tracker Setup</h1>
+  <p>4 quick questions to personalise your tracker</p>
+</div>
+
+<div class="wizard">
+
+  <!-- Progress -->
+  <div class="progress">
+    <div class="prog-step active" id="prog1">Categories</div>
+    <div class="prog-step"        id="prog2">Budgets</div>
+    <div class="prog-step"        id="prog3">Insights</div>
+    <div class="prog-step"        id="prog4">Style</div>
+  </div>
+
+  <!-- Step 1 — Categories -->
+  <div class="step active" id="step1">
+    <h2>What do you spend money on?</h2>
+    <p class="sub">Select all categories you want to track. You can adjust these later.</p>
+    <div class="cat-grid" id="catGrid"></div>
+    <button class="add-custom-btn" id="addCustomBtn" onclick="toggleCustom()">
+      <span>＋</span> Add my own categories
+    </button>
+    <div class="custom-row" id="customRow">
+      <input id="customInput" type="text" placeholder="e.g. Rent, Pets, Side Business — comma separated" />
+    </div>
+  </div>
+
+  <!-- Step 2 — Budgets -->
+  <div class="step" id="step2">
+    <h2>Set monthly spending limits?</h2>
+    <p class="sub">Budget limits let you see when you're overspending in a category.</p>
+    <div class="yn-grid">
+      <div class="yn-card" id="bYes" onclick="pickBudget('yes')">
+        <div class="yn-emoji">📊</div>
+        <div class="yn-title">Yes, set limits</div>
+        <div class="yn-desc">Track spending vs budget per category</div>
+      </div>
+      <div class="yn-card" id="bNo" onclick="pickBudget('no')">
+        <div class="yn-emoji">📋</div>
+        <div class="yn-title">No, just track</div>
+        <div class="yn-desc">Show spending amounts only</div>
+      </div>
+    </div>
+    <div class="budget-wrap" id="budgetWrap">
+      <p class="budget-hint">Enter a monthly limit for each category. Leave blank to skip that category.</p>
+      <div id="budgetRows"></div>
+    </div>
+  </div>
+
+  <!-- Step 3 — Insights -->
+  <div class="step" id="step3">
+    <h2>Want spending insights?</h2>
+    <p class="sub">Insights surface your biggest spending areas and whether you're trending up or down month-over-month.</p>
+    <div class="yn-grid">
+      <div class="yn-card" id="iYes" onclick="pickInsights('yes')">
+        <div class="yn-emoji">📈</div>
+        <div class="yn-title">Yes, show insights</div>
+        <div class="yn-desc">Top category + month-over-month change cards</div>
+      </div>
+      <div class="yn-card" id="iNo" onclick="pickInsights('no')">
+        <div class="yn-emoji">🔢</div>
+        <div class="yn-title">No, keep it simple</div>
+        <div class="yn-desc">Basic totals only</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 4 — Style -->
+  <div class="step" id="step4">
+    <h2>Choose your dashboard style</h2>
+    <p class="sub">Pick the layout that fits how you like to see your data.</p>
+    <div class="style-grid">
+      <div class="style-card" id="sSimple" onclick="pickStyle('simple')">
+        <div class="style-preview">
+          <div id="simplePreview"></div>
+        </div>
+        <div class="style-info">
+          <div class="style-name">Simple</div>
+          <div class="style-desc">Category list + amounts, no charts</div>
+        </div>
+      </div>
+      <div class="style-card" id="sDetailed" onclick="pickStyle('detailed')">
+        <div class="style-preview">
+          <div class="dp-cards">
+            <div class="dp-card"><div class="dp-card-label">Spent</div><div class="dp-card-val">$2,840</div></div>
+            <div class="dp-card"><div class="dp-card-label">Trans</div><div class="dp-card-val">42</div></div>
+            <div class="dp-card"><div class="dp-card-label">Top</div><div class="dp-card-val">Food</div></div>
+          </div>
+          <div class="dp-body">
+            <div class="dp-donut"></div>
+            <div class="dp-legend">
+              <div class="dp-leg-row"><div class="dp-leg-dot" style="background:#0071e3"></div>Food 34%</div>
+              <div class="dp-leg-row"><div class="dp-leg-dot" style="background:#ff6b35"></div>Shopping 24%</div>
+              <div class="dp-leg-row"><div class="dp-leg-dot" style="background:#34c759"></div>Groceries 20%</div>
+              <div class="dp-leg-row"><div class="dp-leg-dot" style="background:#ff9500"></div>Travel 22%</div>
+            </div>
+          </div>
+        </div>
+        <div class="style-info">
+          <div class="style-name">Detailed</div>
+          <div class="style-desc">Doughnut chart, all summary cards, full breakdown</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success -->
+  <div class="success" id="successScreen">
+    <div class="s-icon">🎉</div>
+    <h2>All set!</h2>
+    <p class="s-sub">Your preferences have been saved.<br>Return to Claude Code — it will continue building your tracker automatically.</p>
+    <div class="summary-box" id="summaryBox"></div>
+    <p class="s-note">You can close this tab now.</p>
+  </div>
+
+  <!-- Nav -->
+  <div class="nav" id="nav">
+    <button class="btn-back" id="btnBack" onclick="prev()" disabled>← Back</button>
+    <span class="step-counter" id="stepCounter">Step 1 of 4</span>
+    <button class="btn-next" id="btnNext" onclick="next()">Next →</button>
+  </div>
+
+</div><!-- /wizard -->
+
+<script>
+/* ── Data ───────────────────────────────────────────────────── */
+const CATS = [
+  { id:'food',   label:'Food & Drink',         emoji:'🍽️' },
+  { id:'groc',   label:'Groceries',            emoji:'🛒' },
+  { id:'shop',   label:'Shopping',             emoji:'🛍️' },
+  { id:'trav',   label:'Travel',               emoji:'✈️' },
+  { id:'ent',    label:'Entertainment',        emoji:'🎬' },
+  { id:'hlth',   label:'Health & Wellness',    emoji:'💊' },
+  { id:'bill',   label:'Bills & Utilities',    emoji:'📱' },
+  { id:'pers',   label:'Personal Care',        emoji:'💅' },
+  { id:'subs',   label:'Subscriptions',        emoji:'📺' },
+  { id:'gas',    label:'Gas',                  emoji:'⛽' },
+  { id:'prof',   label:'Professional Services',emoji:'💼' },
+];
+const COLORS = ['#0071e3','#ff6b35','#34c759','#ff9500','#af52de',
+                '#5ac8fa','#ff2d55','#30b0c7','#a2845e','#636366','#ff6961'];
+
+let step         = 1;
+let selected     = new Set(CATS.map(c => c.id));  // all on by default
+let showCustom   = false;
+let budgetChoice = null;
+let insChoice    = null;
+let styleChoice  = null;
+
+/* ── Build category grid ────────────────────────────────────── */
+const grid = document.getElementById('catGrid');
+CATS.forEach(cat => {
+  const el = document.createElement('div');
+  el.className = 'cat-item on';
+  el.id = 'ci-' + cat.id;
+  el.innerHTML = `<div class="checkmark">✓</div><span class="cat-label">${cat.emoji} ${cat.label}</span>`;
+  el.onclick = () => toggleCat(cat.id, el);
+  grid.appendChild(el);
+});
+
+function toggleCat(id, el) {
+  if (selected.has(id)) { selected.delete(id); el.classList.remove('on'); el.querySelector('.checkmark').textContent = ''; }
+  else                  { selected.add(id);    el.classList.add('on');    el.querySelector('.checkmark').textContent = '✓'; }
+  buildSimplePreview();
+  buildBudgetRows();
+}
+
+function toggleCustom() {
+  showCustom = !showCustom;
+  document.getElementById('customRow').classList.toggle('visible', showCustom);
+  document.getElementById('addCustomBtn').classList.toggle('open', showCustom);
+  if (showCustom) document.getElementById('customInput').focus();
+}
+
+/* ── Simple preview (updates live) ─────────────────────────── */
+function buildSimplePreview() {
+  const wrap = document.getElementById('simplePreview');
+  wrap.innerHTML = '';
+  const cats = CATS.filter(c => selected.has(c.id)).slice(0, 5);
+  const widths = [78, 58, 44, 30, 18];
+  cats.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'sp-row';
+    row.innerHTML = `
+      <div class="sp-dot" style="background:${COLORS[i]}"></div>
+      <div class="sp-track"><div class="sp-fill" style="width:${widths[i]}%;background:${COLORS[i]}"></div></div>
+      <span class="sp-amt">$${[450,320,240,160,80][i]}</span>`;
+    wrap.appendChild(row);
+  });
+}
+buildSimplePreview();
+
+/* ── Budget ─────────────────────────────────────────────────── */
+function pickBudget(v) {
+  budgetChoice = v;
+  document.getElementById('bYes').classList.toggle('on', v === 'yes');
+  document.getElementById('bNo').classList.toggle('on',  v === 'no');
+  document.getElementById('budgetWrap').classList.toggle('visible', v === 'yes');
+}
+
+function buildBudgetRows() {
+  const wrap = document.getElementById('budgetRows');
+  // Keep existing values
+  const existing = {};
+  wrap.querySelectorAll('input[data-cat]').forEach(i => { if (i.value) existing[i.dataset.cat] = i.value; });
+  wrap.innerHTML = '';
+
+  const customText = document.getElementById('customInput').value;
+  const customCats = customText ? customText.split(',').map(s => s.trim()).filter(Boolean) : [];
+  const labels = [...CATS.filter(c => selected.has(c.id)).map(c => c.label), ...customCats];
+
+  labels.forEach(label => {
+    const row = document.createElement('div');
+    row.className = 'budget-row';
+    row.innerHTML = `
+      <label>${label}</label>
+      <span class="prefix">$</span>
+      <input type="number" min="0" step="10" placeholder="no limit" data-cat="${label}" value="${existing[label] || ''}" />`;
+    wrap.appendChild(row);
+  });
+}
+buildBudgetRows();
+
+// Rebuild budget rows when custom input changes
+document.getElementById('customInput').addEventListener('input', buildBudgetRows);
+
+/* ── Insights ───────────────────────────────────────────────── */
+function pickInsights(v) {
+  insChoice = v;
+  document.getElementById('iYes').classList.toggle('on', v === 'yes');
+  document.getElementById('iNo').classList.toggle('on',  v === 'no');
+}
+
+/* ── Style ──────────────────────────────────────────────────── */
+function pickStyle(v) {
+  styleChoice = v;
+  document.getElementById('sSimple').classList.toggle('on',   v === 'simple');
+  document.getElementById('sDetailed').classList.toggle('on', v === 'detailed');
+}
+
+/* ── Navigation ─────────────────────────────────────────────── */
+function goTo(n) {
+  // Update progress
+  for (let i = 1; i <= 4; i++) {
+    const p = document.getElementById('prog' + i);
+    p.className = 'prog-step' + (i === n ? ' active' : i < n ? ' done' : '');
+  }
+  // Show/hide steps
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById('step' + i).classList.toggle('active', i === n);
+  }
+  step = n;
+  document.getElementById('btnBack').disabled = n === 1;
+  document.getElementById('btnNext').textContent = n === 4 ? 'Build my tracker →' : 'Next →';
+  document.getElementById('stepCounter').textContent = `Step ${n} of 4`;
+  if (n === 2) buildBudgetRows();
+}
+
+function next() { if (step < 4) goTo(step + 1); else submit(); }
+function prev() { if (step > 1) goTo(step - 1); }
+
+/* ── Submit ─────────────────────────────────────────────────── */
+async function submit() {
+  const selLabels  = CATS.filter(c => selected.has(c.id)).map(c => c.label);
+  const customText = document.getElementById('customInput').value;
+  const customCats = customText ? customText.split(',').map(s => s.trim()).filter(Boolean) : [];
+  const allCats    = [...selLabels, ...customCats, 'Other'];
+
+  const budgetAmounts = {};
+  if (budgetChoice === 'yes') {
+    document.querySelectorAll('#budgetRows input[data-cat]').forEach(inp => {
+      const v = parseFloat(inp.value);
+      if (!isNaN(v) && v > 0) budgetAmounts[inp.dataset.cat] = v;
+    });
+  }
+
+  const config = {
+    categories:       allCats,
+    budgets_enabled:  budgetChoice === 'yes',
+    budget_amounts:   budgetAmounts,
+    insights_enabled: insChoice === 'yes',
+    dashboard_style:  styleChoice || 'detailed',
+  };
+
+  try { await fetch('/submit', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(config) }); }
+  catch(e) { /* server may shut down before response — that's fine */ }
+
+  showSuccess(config);
+}
+
+function showSuccess(cfg) {
+  document.getElementById('nav').style.display = 'none';
+  for (let i = 1; i <= 4; i++) document.getElementById('step' + i).classList.remove('active');
+  document.getElementById('successScreen').style.display = 'block';
+  for (let i = 1; i <= 4; i++) document.getElementById('prog' + i).className = 'prog-step done';
+
+  const budgetSummary = cfg.budgets_enabled
+    ? (Object.keys(cfg.budget_amounts).length
+        ? Object.entries(cfg.budget_amounts).map(([k,v]) => `${k}: $${v}`).join(', ')
+        : 'enabled — no amounts set')
+    : 'not enabled';
+
+  document.getElementById('summaryBox').innerHTML = `
+    <div class="sum-row"><span class="sum-key">Categories</span><span class="sum-val">${cfg.categories.filter(c=>c!=='Other').join(', ')}</span></div>
+    <div class="sum-row"><span class="sum-key">Budgets</span><span class="sum-val">${budgetSummary}</span></div>
+    <div class="sum-row"><span class="sum-key">Insights</span><span class="sum-val">${cfg.insights_enabled ? 'enabled' : 'not enabled'}</span></div>
+    <div class="sum-row"><span class="sum-key">Dashboard style</span><span class="sum-val">${cfg.dashboard_style === 'simple' ? 'Simple' : 'Detailed'}</span></div>
+  `;
+}
+</script>
+</body>
+</html>
